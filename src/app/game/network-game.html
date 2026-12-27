@@ -1,0 +1,294 @@
+@let phase = engine.phase();
+@let sandbox = engine.mode() === 'sandbox';
+@let links = engine.linkStatus();
+@let nodes = engine.nodeStatus();
+@let insight = engine.routeInsight();
+
+<div class="game" [class.sandbox]="sandbox">
+  <!-- ===== HUD ===== -->
+  <header class="hud">
+    <div class="mode-badge" [class.sandbox]="sandbox">
+      <span class="dot"></span>{{ sandbox ? 'ROUTING SANDBOX' : 'ARCADE · NOC SHIFT' }}
+    </div>
+
+    @if (!sandbox) {
+      <div class="stat">
+        <span class="k">Score</span><span class="v">{{ engine.score() | number }}</span>
+      </div>
+      <div class="stat health">
+        <span class="k">Service health</span>
+        <div class="bar">
+          <div class="fill" [style.width.%]="engine.health()" [style.background]="healthColor(engine.health())"></div>
+        </div>
+      </div>
+      <div class="stat"><span class="k">Level</span><span class="v">{{ engine.level() }}</span></div>
+    } @else {
+      <div class="stat"><span class="k">Delivered</span><span class="v">{{ engine.delivered() | number }}</span></div>
+      <div class="stat"><span class="k">Dropped</span><span class="v">{{ engine.dropped() | number }}</span></div>
+      <div class="stat"><span class="k">Fibre down</span><span class="v">{{ engine.activeCuts() }}</span></div>
+    }
+    <div class="stat"><span class="k">SLA</span><span class="v">{{ engine.sla() | number: '1.1-1' }}%</span></div>
+    <div class="stat"><span class="k">Uptime</span><span class="v mono">{{ engine.timeLabel() }}</span></div>
+
+    <div class="hud-actions">
+      @if (phase === 'running' || phase === 'paused') {
+        <button class="icon-btn" (click)="engine.togglePause()" [attr.aria-label]="phase === 'paused' ? 'Resume' : 'Pause'">
+          {{ phase === 'paused' ? '▶' : '❚❚' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <div class="board">
+    <!-- ===== MAP ===== -->
+    <div class="map-wrap">
+      <svg class="map" viewBox="0 0 600 760" role="img" aria-label="UK backbone network map">
+        <defs>
+          <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+            <path d="M 30 0 L 0 0 0 30" fill="none" stroke="rgba(120,140,255,0.07)" stroke-width="1" />
+          </pattern>
+          <radialGradient id="glow" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stop-color="rgba(124,58,237,0.20)" />
+            <stop offset="100%" stop-color="rgba(124,58,237,0)" />
+          </radialGradient>
+          <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2.2" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+
+        <rect width="600" height="760" fill="url(#grid)" />
+        <ellipse cx="300" cy="420" rx="300" ry="380" fill="url(#glow)" />
+
+        <!-- Links -->
+        <g class="links">
+          @for (l of engine.links; track l.id) {
+            @let s = links[l.id];
+            <g
+              class="link"
+              [class.cut]="s.state === 'cut'"
+              [class.repairing]="s.state === 'repairing'"
+              [class.route]="insight?.linkIds?.has(l.id)"
+              (click)="engine.clickLink(l.id)"
+            >
+              <line class="hit" [attr.x1]="l.x1" [attr.y1]="l.y1" [attr.x2]="l.x2" [attr.y2]="l.y2" />
+              <line class="wire" [attr.x1]="l.x1" [attr.y1]="l.y1" [attr.x2]="l.x2" [attr.y2]="l.y2" />
+              @if (s.state === 'cut') {
+                <circle class="cut-badge" [attr.cx]="l.mx" [attr.cy]="l.my" r="10" />
+                <text class="cut-icon" [attr.x]="l.mx" [attr.y]="l.my + 4">✂</text>
+              }
+              @if (s.state === 'repairing') {
+                <circle class="repair-bg" [attr.cx]="l.mx" [attr.cy]="l.my" r="9" />
+                <circle
+                  class="repair-fg"
+                  [attr.cx]="l.mx"
+                  [attr.cy]="l.my"
+                  r="9"
+                  [attr.stroke-dasharray]="repairDash(s.progress)"
+                  [attr.transform]="'rotate(-90 ' + l.mx + ' ' + l.my + ')'"
+                />
+                <text class="repair-icon" [attr.x]="l.mx" [attr.y]="l.my + 3.5">🔧</text>
+              }
+            </g>
+          }
+        </g>
+
+        <!-- Packets -->
+        <g class="packets" filter="url(#soft)">
+          @for (p of engine.packets(); track p.id) {
+            <circle class="packet" [class.voice]="p.kind === 'voice'" [attr.cx]="p.x" [attr.cy]="p.y" r="3.2" />
+          }
+        </g>
+
+        <!-- Nodes -->
+        <g class="nodes">
+          @for (n of engine.nodes; track n.id) {
+            @let st = nodes[n.id];
+            @let r = nodeRadius(n.tier);
+            <g
+              class="node"
+              [class.core]="n.tier === 'core'"
+              [class.down]="st.downFor > 0"
+              [class.hot]="st.load >= 75"
+              [class.selected]="engine.routeSrc() === n.id || engine.routeDst() === n.id"
+              (click)="engine.clickNode(n.id)"
+            >
+              <circle class="halo" [attr.cx]="n.x" [attr.cy]="n.y" [attr.r]="r + 9" />
+              <circle class="ring-bg" [attr.cx]="n.x" [attr.cy]="n.y" [attr.r]="r + 4" />
+              <circle
+                class="ring"
+                [attr.cx]="n.x"
+                [attr.cy]="n.y"
+                [attr.r]="r + 4"
+                [attr.stroke]="loadColor(st.load)"
+                [attr.opacity]="st.load < 1 ? 0 : 1"
+                [attr.stroke-dasharray]="loadDash(st.load, r + 4)"
+                [attr.transform]="'rotate(-90 ' + n.x + ' ' + n.y + ')'"
+              />
+              <circle class="body" [attr.cx]="n.x" [attr.cy]="n.y" [attr.r]="r" />
+              @if (st.downFor > 0) {
+                <text class="down-x" [attr.x]="n.x" [attr.y]="n.y + 4">✕</text>
+              }
+              <text class="label" [attr.x]="n.lx" [attr.y]="n.ly" [attr.text-anchor]="n.anchor">{{ n.name }}</text>
+            </g>
+          }
+        </g>
+
+        <!-- Threats -->
+        <g class="threats">
+          @for (t of engine.threats(); track t.id) {
+            <g class="threat" (pointerdown)="engine.clickThreat(t.id); $event.stopPropagation()">
+              <circle class="threat-hit" [attr.cx]="t.x" [attr.cy]="t.y" r="18" />
+              <circle class="threat-ring" [attr.cx]="t.x" [attr.cy]="t.y" r="10" />
+              <rect
+                class="threat-core"
+                [attr.x]="t.x - 5"
+                [attr.y]="t.y - 5"
+                width="10"
+                height="10"
+                [attr.transform]="'rotate(45 ' + t.x + ' ' + t.y + ')'"
+              />
+            </g>
+          }
+        </g>
+
+        <!-- Floating feedback -->
+        <g class="floats">
+          @for (f of engine.floats(); track f.id) {
+            <text class="float {{ f.cls }}" [attr.x]="f.x" [attr.y]="f.y" [attr.opacity]="1 - f.age / 1.3">{{ f.text }}</text>
+          }
+        </g>
+      </svg>
+
+      <!-- ===== Overlays ===== -->
+      @if (phase === 'idle') {
+        <div class="overlay">
+          <div class="panel">
+            <p class="eyebrow">Network Operations Centre</p>
+            <h3>Keep the UK backbone alive</h3>
+            <p class="muted">
+              Traffic flows between 17 PoPs using live shortest-path routing. Fibre gets cut,
+              DDoS floods arrive — you're on shift.
+            </p>
+            <div class="btn-row">
+              <button class="btn btn-primary" (click)="start('arcade')">▶ Start shift</button>
+              <button class="btn btn-ghost" (click)="start('sandbox')">Routing sandbox</button>
+            </div>
+          </div>
+        </div>
+      }
+      @if (phase === 'paused') {
+        <div class="overlay">
+          <div class="panel">
+            <h3>Paused</h3>
+            <p class="muted">Press <kbd>P</kbd> or click resume.</p>
+            <div class="btn-row">
+              <button class="btn btn-primary" (click)="engine.togglePause()">▶ Resume</button>
+              <button class="btn btn-ghost" (click)="start(engine.mode())">Restart</button>
+            </div>
+          </div>
+        </div>
+      }
+      @if (phase === 'over') {
+        <div class="overlay">
+          <div class="panel">
+            <p class="eyebrow danger">SLA breached</p>
+            <h3>Shift over</h3>
+            @if (engine.newHighScore()) {
+              <p class="new-hs">★ New high score!</p>
+            }
+            <div class="results">
+              <div><span>{{ engine.score() | number }}</span>Score</div>
+              <div><span>{{ engine.timeLabel() }}</span>Survived</div>
+              <div><span>{{ engine.sla() | number: '1.1-1' }}%</span>SLA</div>
+              <div><span>{{ engine.delivered() | number }}</span>Delivered</div>
+              <div><span>{{ engine.blocked() }}</span>DDoS blocked</div>
+              <div><span>{{ engine.repaired() }}</span>Fibre repaired</div>
+            </div>
+            <p class="muted small">Best: {{ engine.highScore() | number }}</p>
+            <div class="btn-row">
+              <button class="btn btn-primary" (click)="start('arcade')">↻ New shift</button>
+              <button class="btn btn-ghost" (click)="start('sandbox')">Routing sandbox</button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- ===== Side panel ===== -->
+    <aside class="side">
+      @if (!sandbox) {
+        <section class="card">
+          <h4>Resources</h4>
+          <div class="resource">
+            <span>Field crews</span>
+            <span class="crews">
+              @for (c of crewSlots; track $index) {
+                <i [class.busy]="$index >= engine.crewsFree()"></i>
+              }
+            </span>
+          </div>
+          <div class="resource">
+            <span>Traffic scrubber</span>
+            @if (engine.scrubCooldown() > 0) {
+              <span class="cool">
+                <span class="cool-bar"><span [style.width.%]="(1 - engine.scrubCooldown() / engine.scrubCooldownMax) * 100"></span></span>
+              </span>
+            } @else {
+              <span class="ready">READY</span>
+            }
+          </div>
+          <div class="resource"><span>Best score</span><span class="mono">{{ engine.highScore() | number }}</span></div>
+        </section>
+      } @else {
+        <section class="card">
+          <h4>Route inspector</h4>
+          @if (!insight) {
+            <p class="muted small">
+              @if (engine.routeSrc()) { Now pick a destination PoP. } @else { Click any PoP to set the source. }
+            </p>
+          } @else if (insight.reachable) {
+            <div class="path">
+              @for (name of insight.names; track $index; let last = $last) {
+                <span class="hop">{{ name }}</span>
+                @if (!last) { <span class="arrow">→</span> }
+              }
+            </div>
+            <div class="metrics">
+              <div><span>{{ insight.hops }}</span>hops</div>
+              <div><span>{{ insight.km | number: '1.0-0' }}</span>km fibre</div>
+              <div><span>{{ insight.ms | number: '1.2-2' }}</span>ms one-way</div>
+            </div>
+            <p class="muted small">Cut a highlighted fibre to watch SPF reconverge.</p>
+          } @else {
+            <p class="unreachable">⚠ Destination unreachable — network partitioned.</p>
+          }
+          <div class="btn-row tight">
+            <button class="btn btn-ghost sm" (click)="engine.restoreAll()">Restore all fibre</button>
+            <button class="btn btn-ghost sm" (click)="start('arcade')">Play arcade</button>
+          </div>
+        </section>
+      }
+
+      <section class="card log">
+        <h4>NOC event log</h4>
+        <ul>
+          @for (e of engine.events(); track e.id) {
+            <li [class]="e.level"><span class="t">{{ e.time }}</span>{{ e.text }}</li>
+          } @empty {
+            <li class="info"><span class="t">--:--</span>Awaiting shift start…</li>
+          }
+        </ul>
+      </section>
+
+      <section class="card legend">
+        <h4>Legend</h4>
+        <div><i class="lg data"></i>Data packet</div>
+        <div><i class="lg voice"></i>Voice packet (priority)</div>
+        <div><i class="lg threat"></i>DDoS flood — click to block</div>
+        <div><i class="lg cut"></i>Fibre cut — click to repair</div>
+        <div><i class="lg ring"></i>PoP load — click to scrub</div>
+      </section>
+    </aside>
+  </div>
+</div>
