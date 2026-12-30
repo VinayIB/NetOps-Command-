@@ -1,0 +1,8 @@
+services:
+  web:
+    build: .
+    image: netops-command:local
+    container_name: netops-command
+    ports:
+      - "8080:80"
+    restart: unless-stopped

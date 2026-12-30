@@ -17,7 +17,7 @@
       <p class="pill"><span class="live"></span> Live network simulation · built with Angular</p>
       <h1>Keep the nation <span class="grad">connected.</span></h1>
       <p class="lead">
-        A real-time network-operations game inspired by my work on BT's UK networking programmes.
+        A real-time network-operations game inspired by my work on Telecom's UK networking programmes.
         Route traffic across the backbone, repair fibre cuts and fight off DDoS floods —
         before the SLA breaks.
       </p>
@@ -65,11 +65,11 @@
     </div>
     <div class="grid-4">
       @for (h of howTo; track h.title) {
-        <article class="tile">
-          <div class="tile-icon">{{ h.icon }}</div>
-          <h3>{{ h.title }}</h3>
-          <p>{{ h.text }}</p>
-        </article>
+      <article class="tile">
+        <div class="tile-icon">{{ h.icon }}</div>
+        <h3>{{ h.title }}</h3>
+        <p>{{ h.text }}</p>
+      </article>
       }
     </div>
   </section>
@@ -82,11 +82,11 @@
     </div>
     <div class="grid-3">
       @for (t of tech; track t.title; let i = $index) {
-        <article class="tile tech">
-          <span class="num">0{{ i + 1 }}</span>
-          <h3>{{ t.title }}</h3>
-          <p>{{ t.text }}</p>
-        </article>
+      <article class="tile tech">
+        <span class="num">0{{ i + 1 }}</span>
+        <h3>{{ t.title }}</h3>
+        <p>{{ t.text }}</p>
+      </article>
       }
     </div>
   </section>
@@ -99,13 +99,14 @@
         <h2>Your Name</h2>
         <p class="sub">
           Front-end engineer specialising in Angular. I've delivered enterprise applications for
-          BT in the networking domain — and this project turns that domain knowledge into
+          Telecom in the networking domain — and this project turns that domain knowledge into
           something you can play.
         </p>
       </div>
       <div class="about-links">
         <a class="btn btn-ghost" href="https://github.com/your-github" target="_blank" rel="noopener">GitHub</a>
-        <a class="btn btn-ghost" href="https://www.linkedin.com/in/your-linkedin" target="_blank" rel="noopener">LinkedIn</a>
+        <a class="btn btn-ghost" href="https://www.linkedin.com/in/your-linkedin" target="_blank"
+          rel="noopener">LinkedIn</a>
         <a class="btn btn-primary" href="mailto:you@example.com">Get in touch</a>
       </div>
     </div>
@@ -114,5 +115,5 @@
 
 <footer class="footer container">
   <span>© {{ year }} Your Name · NetOps Command</span>
-  <span class="muted">Fictional simulation for portfolio purposes. Not affiliated with BT.</span>
+  <span class="muted">Fictional simulation for portfolio purposes. Not affiliated with Telecom.</span>
 </footer>
